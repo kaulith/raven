@@ -7,10 +7,14 @@ import { preparingFilesAtom, useAttachFile, type PreparingFile } from "./useFile
 import { CreatePollDialog } from "./CreatePollDialog"
 import AttachFrappeDocumentDialog from "./AttachFrappeDocumentDialog"
 import { GifSheet } from "./gifs/GifSheet"
-import { preconnectKlipy, type KlipyGif } from "@lib/klipy"
+import { getKlipyConfig, preconnectKlipy, type KlipyGif } from "@lib/klipy"
+import { siteHasFeature } from "../../../native/platform"
 import { isAndroid } from "@utils/platform"
 import { unlockAudioContext } from "@lib/audioContext"
 import _ from "@lib/translate"
+
+/** The tiles the site decides. The site's KLIPY key turns GIFs on; mobile has no Settings to add one in. */
+const readSiteTiles = () => ({ gif: !!getKlipyConfig(), contact: siteHasFeature("contact_messages") })
 
 /** Numbers each native pick, so its rows are cleared together. */
 let pickCount = 0
@@ -51,7 +55,7 @@ export const MobileComposerActions = ({
     /** Inside a scheduled message's editor box: file tiles only (it can't add a poll or a
      *  document) and a toolbar-sized "+" instead of the composer row's large one. */
     inEditor?: boolean
-    /** Sends a picked GIF; the GIF tile shows only when it's passed. */
+    /** Sends a picked GIF; the GIF tile shows only when it's passed and the site has GIFs on. */
     onPickGif?: (gif: KlipyGif, query: string) => void
     /** Starts a voice note; absent when this device can't record. */
     onRecord?: () => void
@@ -61,6 +65,8 @@ export const MobileComposerActions = ({
     onShareContact?: () => void
 }) => {
     const [sheetOpen, setSheetOpen] = useState(false)
+    // Read on open as well: the app renders from a cached boot, and the site's answer lands behind it.
+    const [siteTiles, setSiteTiles] = useState(readSiteTiles)
     // In the edit sheet this sheet stacks on top of it, pushing it back like the other nested sheets.
     const Sheet = inEditor ? DrawerNested : Drawer
     const [pollOpen, setPollOpen] = useState(false)
@@ -133,7 +139,7 @@ export const MobileComposerActions = ({
         ...(onShareLocation
             ? [{ icon: MapPin, label: _("Location"), onSelect: () => { afterClose.current = onShareLocation } }]
             : []),
-        ...(onShareContact
+        ...(onShareContact && siteTiles.contact
             ? [{
                 icon: UserRound,
                 label: _("Contact"),
@@ -149,7 +155,7 @@ export const MobileComposerActions = ({
             { icon: ChartBar, label: _("Poll"), onSelect: () => setPollOpen(true) },
             { icon: FileBox, label: _("Document"), onSelect: () => setDocOpen(true) },
         ]),
-        ...(onPickGif ? [{ icon: ImagePlay, label: _("GIF"), onSelect: () => setGifOpen(true) }] : []),
+        ...(onPickGif && siteTiles.gif ? [{ icon: ImagePlay, label: _("GIF"), onSelect: () => setGifOpen(true) }] : []),
     ]
 
     return (
@@ -169,8 +175,11 @@ export const MobileComposerActions = ({
                 open={sheetOpen}
                 onOpenChange={(open) => {
                     setSheetOpen(open)
+                    if (!open) return
+                    const latest = readSiteTiles()
+                    setSiteTiles(latest)
                     // The GIF tile is a tap away: open KLIPY's connections now.
-                    if (open && onPickGif) preconnectKlipy()
+                    if (onPickGif && latest.gif) preconnectKlipy()
                 }}
             >
                 <DrawerTrigger asChild>

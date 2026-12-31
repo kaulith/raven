@@ -49,7 +49,7 @@ import { TypingIndicator } from "./TypingIndicator"
 import { useIsMobile } from "@hooks/use-mobile"
 import { useIsKeyboardOpen } from "@hooks/useIsKeyboardOpen"
 import { enqueueSend } from "@stores/messages/messageSender"
-import { buildGifHtml, getKlipyConfig, registerShare, type KlipyGif } from "@lib/klipy"
+import { buildGifHtml, registerShare, type KlipyGif } from "@lib/klipy"
 import { editingMessageAtom, linkedDocumentAtom, replyToMessageAtom, stagedGifAtom, type StagedGif } from "@utils/channelAtoms"
 import { getLastEditableMessage } from "@components/features/message/actions/editTarget"
 import { useChannelById } from "@stores/channels/useChannelList"
@@ -433,8 +433,6 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
         if (reply) setReplyTo(null)
         registerShare(gif.slug, query)
     }, [call, channelID, currentUser, pendingSend, replyTo, setReplyTo, quietSendMode])
-    // The site's KLIPY key turns GIFs on. Mobile has no Settings to add one in, so its tile waits for the key.
-    const klipyEnabled = !!getKlipyConfig()
 
     const handleSend = useCallback((opts?: { sendSilently?: boolean }) => {
         // A schedule in flight owns the composer's content; sending it too would deliver it twice.
@@ -641,10 +639,10 @@ const ChatInput = forwardRef<HTMLFormElement, ChatInputProps>(({ channelID, isDi
                                 <div className="flex items-center justify-center h-10">
                                     <MobileComposerActions
                                         channelID={channelID}
-                                        onPickGif={klipyEnabled ? sendGif : undefined}
+                                        onPickGif={sendGif}
                                         onRecord={canRecordVoice() ? voice.start : undefined}
                                         onShareLocation={canShareLocation() ? share.openPicker : undefined}
-                                        onShareContact={contactSharingEnabled ? contactShare.start : undefined}
+                                        onShareContact={canShareContact() ? contactShare.start : undefined}
                                     />
                                 </div>
                                 <div className="flex-1 min-w-0 dark:bg-surface-elevation-2 bg-surface-gray-1 rounded-2xl [&_.tiptap]:min-h-10 [&_.tiptap]:max-h-64 [&_.tiptap]:overflow-y-auto [&_.tiptap]:py-2">

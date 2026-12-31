@@ -85,7 +85,7 @@ export const startSession = async (site: Site, deps: SessionDeps = defaultDeps):
 /** Global request error hook: one refresh per 401 burst; a refusal ends the session, an outage does not. */
 export const onRequestError = (error: { httpStatus?: number }) => {
     if (error?.httpStatus !== 401 || !current) return
-    refreshNow().then((result) => {
+    return refreshNow().then((result) => {
         if (result !== "rejected" || !current) return
         endSession()
         sessionLost()

@@ -5,10 +5,11 @@ import { ThemeProvider } from "@components/theme-provider"
 import { DirectionProvider } from "@components/ui/direction"
 import { layoutDirection } from "@lib/locale"
 import { setActiveSite } from "@lib/site"
-import { bootFromCache, loadBoot, translationsReady } from "./appBoot"
+import { bootFromCache, loadBoot, refreshBoot, translationsReady } from "./appBoot"
 import { NativeSocket } from "./nativeSocket"
+import { listenNative } from "./platform"
 import { BootErrorScreen } from "./BootErrorScreen"
-import { onRequestError, reloginAt, setSessionLostHandler, setTokenRefreshedHandler, startSession } from "./session"
+import { activeSession, onRequestError, reloginAt, setSessionLostHandler, setTokenRefreshedHandler, startSession } from "./session"
 import { getDefaultSite, loadSites, refreshSite } from "./sites"
 import { SitePicker } from "./SitePicker"
 import { hideNativeSplash } from "./splash"
@@ -48,6 +49,13 @@ const socketUrl = (origin: string) => {
     return url.origin
 }
 
+// A long time in the background outlives the access token, so a refused boot is asked for again with a new one.
+const refreshBootOnResume = async () => {
+    if ((await refreshBoot()) !== "unauthorized") return
+    await onRequestError({ httpStatus: 401 })
+    if (activeSession()) await refreshBoot()
+}
+
 /** The default site with live tokens opens the app; anything else shows the picker. */
 const boot = async () => {
     document.documentElement.classList.add("native")
@@ -85,6 +93,7 @@ const boot = async () => {
     void scheduleRecapNotification()
     // An app opened from the cache still answers to a revoked session.
     if (cached) void fresh.then((status) => { if (status === "unauthorized") void reloginAt(session.site.url) })
+    listenNative(async () => (await import("@capacitor/app")).App.addListener("resume", () => { void refreshBootOnResume() }))
     void refreshSite(session.site)
     void import("./media").then((m) => m.watchMediaCache()).catch(() => { })
 }

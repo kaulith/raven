@@ -56,6 +56,10 @@ const readCache = (): Boot | null => {
     }
 }
 
+const cacheBoot = (boot: Boot) => {
+    try { localStorage.setItem(siteKey(CACHE_KEY), JSON.stringify(boot)) } catch { /* quota */ }
+}
+
 /** Drops a site's cached boot: the next sign-in there may be another account. */
 export const forgetBoot = (siteUrl: string) => {
     try {
@@ -97,6 +101,23 @@ export const loadBoot = async (): Promise<BootStatus> => {
     if (!body) return statusOf(res.status)
     const { message } = body
     install(message)
-    try { localStorage.setItem(siteKey(CACHE_KEY), JSON.stringify(message)) } catch { /* quota */ }
+    cacheBoot(message)
     return "ok"
+}
+
+/**
+ * Site settings may have changed while the app was in the background. Only the boot is replaced:
+ * the language, the direction and the user wait for the next launch.
+ */
+export const refreshBoot = async (): Promise<BootStatus> => {
+    try {
+        const res = await siteFetch("/api/method/raven.api.native.boot")
+        if (!res.ok) return statusOf(res.status)
+        const { message } = (await res.json()) as { message: Boot }
+        window.frappe.boot = message
+        cacheBoot(message)
+        return "ok"
+    } catch {
+        return "unreachable"
+    }
 }
