@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { bootFromCache, forgetBoot, loadBoot } from "./appBoot"
+import { bootFromCache, forgetBoot, loadBoot, refreshBoot } from "./appBoot"
 
 const native = vi.hoisted(() => ({ status: 0 }))
 vi.mock("@capacitor/core", () => ({ CapacitorHttp: { get: async () => { if (!native.status) throw new Error("connect"); return { status: native.status, data: "" } } } }))
@@ -100,6 +100,24 @@ describe("loadBoot", () => {
     it("is unavailable on any other failure", async () => {
         vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 500 }))
         expect(await loadBoot()).toBe("unavailable")
+    })
+})
+
+describe("refreshBoot", () => {
+    it("replaces the installed boot and the cached one", async () => {
+        store.set(siteKey("raven-boot-cache"), JSON.stringify(boot))
+        bootFromCache()
+        vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ message: { ...boot, klipy_api_key: "abc123" } })))
+        expect(await refreshBoot()).toBe("ok")
+        expect(window.frappe.boot.klipy_api_key).toBe("abc123")
+        expect(JSON.parse(store.get(siteKey("raven-boot-cache"))!).klipy_api_key).toBe("abc123")
+    })
+    it("keeps the installed boot when the site refuses the request", async () => {
+        store.set(siteKey("raven-boot-cache"), JSON.stringify(boot))
+        bootFromCache()
+        vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 401 }))
+        expect(await refreshBoot()).toBe("unauthorized")
+        expect(window.frappe.boot.user.name).toBe("alice@x.com")
     })
 })
 
